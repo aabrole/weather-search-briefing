@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⛈️</text></svg>">
+<title>Search Advisory — weather.com vs AccuWeather</title>
+<style>
+  :root{
+    --ground:#F7F9FB; --panel:#FFFFFF; --ink:#16222E; --ink2:#425364; --muted:#6B7C8D;
+    --line:#DCE4EB; --grid:#E7EDF2;
+    --twc:#2B6CB0; --accu:#D26214;
+    --warn-bg:#FBF3E4; --warn-edge:#B45309; --warn-ink:#7A4A08;
+    --good:#1E7A4F; --bad:#B3401F;
+    --mono:"SF Mono","Menlo","Consolas","Liberation Mono",monospace;
+    --sans:"Avenir Next","Avenir","Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --ground:#131A24; --panel:#1A2330; --ink:#E8EEF4; --ink2:#AFBECC; --muted:#7F92A5;
+      --line:#2A3746; --grid:#233040;
+      --twc:#4A8AC6; --accu:#CE7423;
+      --warn-bg:#2B2413; --warn-edge:#D99A3D; --warn-ink:#E8C88F;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#131A24; --panel:#1A2330; --ink:#E8EEF4; --ink2:#AFBECC; --muted:#7F92A5;
+    --line:#2A3746; --grid:#233040;
+    --twc:#4A8AC6; --accu:#CE7423;
+    --warn-bg:#2B2413; --warn-edge:#D99A3D; --warn-ink:#E8C88F;
+  }
+  :root[data-theme="light"]{
+    --ground:#F7F9FB; --panel:#FFFFFF; --ink:#16222E; --ink2:#425364; --muted:#6B7C8D;
+    --line:#DCE4EB; --grid:#E7EDF2;
+    --twc:#2B6CB0; --accu:#D26214;
+    --warn-bg:#FBF3E4; --warn-edge:#B45309; --warn-ink:#7A4A08;
+  }
+  html{background:var(--ground)}
+  body{
+    font-family:var(--sans); color:var(--ink); background:var(--ground);
+    margin:0; line-height:1.55; font-size:16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:900px; margin:0 auto; padding:40px 24px 80px}
+  .eyebrow{
+    font-family:var(--mono); font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--ink2); display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  }
+  .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--warn-edge);flex:none}
+  h1{
+    font-size:clamp(30px,5vw,44px); line-height:1.12; letter-spacing:-.015em;
+    font-weight:700; margin:14px 0 10px; text-wrap:balance;
+  }
+  .lede{font-size:18px; color:var(--ink2); max-width:64ch; margin:0 0 8px}
+  .issued{font-family:var(--mono); font-size:12.5px; color:var(--muted); margin-top:14px}
+  h2{
+    font-size:22px; letter-spacing:-.01em; margin:0 0 4px; font-weight:700; text-wrap:balance;
+  }
+  h3{font-size:16.5px; margin:0 0 6px; font-weight:700}
+  section{margin-top:56px}
+  .sec-label{
+    font-family:var(--mono); font-size:11.5px; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:10px; display:flex; align-items:center; gap:10px;
+  }
+  .sec-label::after{content:""; height:1px; background:var(--line); flex:1}
+  p{max-width:70ch}
+  .sub{color:var(--ink2)}
+  .small{font-size:13.5px; color:var(--muted)}
+
+  .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-top:26px}
+  .tile{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px 16px 14px}
+  .tile .k{font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+  .tile .v{font-size:30px; font-weight:700; letter-spacing:-.02em; margin-top:6px; font-variant-numeric:tabular-nums}
+  .tile .v.down{color:var(--bad)} .tile .v.up{color:var(--good)}
+  .tile .d{font-size:13px; color:var(--ink2); margin-top:2px}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:20px; margin-top:16px}
+  .chart-title{font-weight:700; font-size:15.5px}
+  .chart-sub{font-size:13px; color:var(--muted); margin-top:2px}
+  .legend{display:flex; gap:18px; margin:10px 0 4px; font-size:13px; color:var(--ink2); flex-wrap:wrap}
+  .legend .sw{display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px}
+  .chart-box{position:relative}
+  .chart-box svg{display:block; width:100%; height:auto}
+  .tip{
+    position:absolute; pointer-events:none; background:var(--panel); border:1px solid var(--line);
+    border-radius:5px; padding:8px 10px; font-size:12.5px; box-shadow:0 4px 14px rgba(0,0,0,.12);
+    display:none; z-index:5; min-width:150px;
+  }
+  .tip .t{font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:4px}
+  .tip .row{display:flex; justify-content:space-between; gap:14px; font-variant-numeric:tabular-nums}
+  .tip .row b{font-weight:600}
+
+  .advisory{
+    background:var(--warn-bg); border:1px solid color-mix(in srgb, var(--warn-edge) 45%, transparent);
+    border-left:4px solid var(--warn-edge);
+    border-radius:6px; padding:16px 18px; margin-top:20px; color:var(--warn-ink);
+  }
+  .advisory b{color:inherit}
+  .advisory .hd{font-family:var(--mono); font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; margin-bottom:6px}
+
+  table{border-collapse:collapse; width:100%; font-size:14px}
+  .tbl-scroll{overflow-x:auto; margin-top:14px}
+  th{
+    text-align:left; font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--muted); font-weight:600; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  td{padding:8px 12px 8px 0; border-bottom:1px solid var(--grid); font-variant-numeric:tabular-nums}
+  td.num,th.num{text-align:right}
+  .pill{
+    display:inline-block; font-family:var(--mono); font-size:11px; padding:2px 9px; border-radius:99px; white-space:nowrap;
+  }
+  .pill.block{background:color-mix(in srgb, var(--bad) 14%, transparent); color:var(--bad)}
+  .pill.allow{background:color-mix(in srgb, var(--good) 14%, transparent); color:var(--good)}
+
+  .causes{display:grid; gap:14px; margin-top:16px}
+  .cause{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:20px}
+  .cause .n{
+    font-family:var(--mono); font-size:11.5px; letter-spacing:.12em; color:var(--warn-edge);
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  .cause p{font-size:14.5px; color:var(--ink2); margin:8px 0 0}
+
+  .plan{display:grid; gap:12px; margin-top:16px}
+  .ws{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:18px 20px; display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:start}
+  .ws .wk{font-family:var(--mono); font-size:11.5px; color:var(--muted); letter-spacing:.08em; padding-top:3px; white-space:nowrap}
+  .ws p{font-size:14.5px; color:var(--ink2); margin:4px 0 0}
+
+  details{margin-top:10px}
+  summary{font-family:var(--mono); font-size:12px; color:var(--muted); cursor:pointer}
+  footer{margin-top:64px; border-top:1px solid var(--line); padding-top:18px; font-size:13px; color:var(--muted)}
+  footer p{margin:4px 0}
+  @media (max-width:560px){ .ws{grid-template-columns:1fr; gap:4px} }
+  @media (prefers-reduced-motion: no-preference){
+    .tile,.cause,.ws{transition:border-color .15s ease}
+    .tile:hover,.cause:hover{border-color:var(--muted)}
+  }
+</style>
+
+
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow"><span class="dot"></span>Special search advisory · weather.com organic visibility</div>
+  <h1>AccuWeather is absorbing weather.com's search traffic — and the AI layer is why.</h1>
+  <p class="lede">Over the two years since Google's AI Overviews rolled out, weather.com lost two-thirds of its US organic clicks while AccuWeather nearly doubled. This is not industry-wide zero-click erosion. It is share transfer — and it is fixable.</p>
+  <p class="issued">ISSUED 12 AUG 2026 · PREPARED BY AMAN ABROLE · SOURCES: SEMRUSH (US), AHREFS, LIVE SITE INSPECTION</p>
+</header>
+
+<div class="tiles">
+  <div class="tile"><div class="k">weather.com organic, 2yr</div><div class="v down">−68%</div><div class="d">193M → 61M visits/mo (US)</div></div>
+  <div class="tile"><div class="k">AccuWeather organic, 2yr</div><div class="v up">+97%</div><div class="d">26M → 51M visits/mo (US)</div></div>
+  <div class="tile"><div class="k">Traffic value at risk</div><div class="v">$16.2M</div><div class="d">per month, US organic equivalent</div></div>
+  <div class="tile"><div class="k">Keywords facing AI Overviews</div><div class="v">2.5M</div><div class="d">up from zero in mid-2024</div></div>
+</div>
+
+<section>
+  <div class="sec-label">01 · The divergence</div>
+  <h2>Two curves, one story</h2>
+  <p class="sub">US monthly organic search traffic, Feb 2024 – Jul 2026. The dashed marker is the public launch of Google AI Overviews. At current trajectories, AccuWeather passes weather.com in US organic traffic within 2–3 quarters.</p>
+  <div class="panel">
+    <div class="chart-title">US organic search visits per month</div>
+    <div class="chart-sub">Millions of visits · Semrush US database</div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--twc)"></span>weather.com</span>
+      <span><span class="sw" style="background:var(--accu)"></span>accuweather.com</span>
+    </div>
+    <div class="chart-box" id="chart-traffic"></div>
+    <details><summary>View data table</summary><div class="tbl-scroll"><table id="tbl-traffic"></table></div></details>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">02 · Why it's happening</div>
+  <h2>Three compounding causes</h2>
+
+  <div class="causes">
+    <div class="cause">
+      <div class="n">Cause 1 · The AI-crawler blockade</div>
+      <h3>weather.com blocks every major AI crawler. AccuWeather blocks none.</h3>
+      <p>weather.com's robots.txt (last updated 27 Jul 2026) explicitly disallows all 11 major AI training and search crawlers — GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot, Amazonbot, Applebot-Extended, Meta, Bytespider and more — with a single carve-out for ChatGPT-User. AccuWeather's robots.txt contains <b>zero</b> AI-crawler rules: every assistant can read, ingest, and cite their content. In answer engines, you can't be cited if you can't be read.</p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>AI crawler</th><th>weather.com</th><th>accuweather.com</th></tr></thead>
+          <tbody>
+            <tr><td>GPTBot (OpenAI training)</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>ChatGPT-User (live browsing)</td><td><span class="pill allow">ALLOWED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>ClaudeBot / Claude-Web (Anthropic)</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>PerplexityBot</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>Google-Extended (Gemini grounding)</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>CCBot (Common Crawl → most LLMs)</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+            <tr><td>Amazonbot / Applebot-Ext / Meta / Bytespider</td><td><span class="pill block">BLOCKED</span></td><td><span class="pill allow">ALLOWED</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The result shows up directly in citation counts across AI platforms:</p>
+      <div style="margin-top:12px">
+        <div class="chart-title">Citations in AI-generated answers (US snapshot)</div>
+        <div class="chart-sub">Number of responses citing each domain · Ahrefs</div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--twc)"></span>weather.com</span>
+          <span><span class="sw" style="background:var(--accu)"></span>accuweather.com</span>
+        </div>
+        <div class="chart-box" id="chart-cites"></div>
+      </div>
+      <div class="advisory">
+        <div class="hd">⚠ To be fair — and the middle path</div>
+        This blockade may well be deliberate: publishers are rightly using crawler blocks as <b>licensing leverage</b>, and that posture makes sense for the news archive. The nuance is that forecast data expires in hours — its <i>training</i> value is near zero, while its <i>citation</i> value is enormous. So unbundle the two: <b>keep the training-class blocks</b> (GPTBot, CCBot, Bytespider) as negotiating leverage for the archive, and <b>open only the citation-class agents</b> (OAI-SearchBot, PerplexityBot, Claude-Web, Google-Extended) that fetch live and link back. The proof this works is already in the data: weather.com wins ChatGPT (1,617 citations) precisely because of its one deliberate carve-out, ChatGPT-User. Everywhere the gate is closed, the citation goes to AccuWeather — <b>Gemini: 4 vs 95</b>, and Gemini grounding feeds Google's AI surfaces, where 2.5M of weather.com's keywords now show an AI Overview. The polished llms.txt already on the site shows the intent exists; the policy just hasn't caught up to it.
+      </div>
+    </div>
+
+    <div class="cause">
+      <div class="n">Cause 2 · Empty shells</div>
+      <h3>Forecast pages ship zero weather data in the HTML.</h3>
+      <p>The raw HTML of a weather.com 10-day forecast page contains <b>no temperatures at all</b> — literally zero "°" characters. Every forecast value is fetched by JavaScript after page load. Google's crawler renders JS at a budget cost; nearly every AI agent does not. Even ChatGPT-User, the one agent they allow, fetches an empty table shell reading "Now — — Not Available." The page's entire reason to exist is invisible to machines. The site already runs edge-cached ISR on Vercel — server-rendering the first forecast table is a contained engineering fix, not a rebuild.</p>
+      <p>Compounding it: articles carry organization-only authorship (no meteorologist bylines in markup, forfeiting E-E-A-T), original publish dates are being overwritten with refresh dates (a pattern Google treats as deceptive freshness), and legacy location URLs can redirect to the wrong city entirely — the legacy New York City link <span style="font-family:var(--mono);font-size:12.5px">/weather/tenday/l/USNY0996:1:US</span> resolves to <span style="font-family:var(--mono);font-size:12.5px">/us/florida/jay/locality/new-york/tenday</span>: a locality named "New York" in Jay, Florida (re-verified 13 Aug). Decades of backlinks ride on those legacy IDs.</p>
+    </div>
+
+    <div class="cause">
+      <div class="n">Cause 3 · The evergreen gap</div>
+      <h3>AccuWeather already runs the play you're proposing. weather.com doesn't show up.</h3>
+      <p>For huge, recurring, answer-shaped queries, weather.com is absent from the top 100 entirely. This is exactly the content class Hope described as the "SEO Dragnet" — a wide net of evergreen pages, partially automated, human-reviewed, that catches the long tail of weather questions. AccuWeather is already running it.</p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>Keyword</th><th class="num">US searches/mo</th><th class="num">AccuWeather</th><th class="num">weather.com</th></tr></thead>
+          <tbody>
+            <tr><td>sunset</td><td class="num">673,000</td><td class="num">#42</td><td class="num">—</td></tr>
+            <tr><td>hurricane tracker</td><td class="num">550,000</td><td class="num">#3</td><td class="num">—</td></tr>
+            <tr><td>aqi</td><td class="num">550,000</td><td class="num">#26</td><td class="num">—</td></tr>
+            <tr><td>daylight savings (cluster)</td><td class="num">~1,400,000</td><td class="num">#20–#42</td><td class="num">—</td></tr>
+            <tr><td>snow</td><td class="num">301,000</td><td class="num">#11</td><td class="num">—</td></tr>
+            <tr><td>aurora</td><td class="num">301,000</td><td class="num">#30</td><td class="num">—</td></tr>
+            <tr><td>winter weather warnings</td><td class="num">246,000</td><td class="num">#7</td><td class="num">—</td></tr>
+            <tr><td>windy</td><td class="num">165,000</td><td class="num">#10</td><td class="num">—</td></tr>
+            <tr><td>blood moon</td><td class="num">110,000</td><td class="num">#25</td><td class="num">—</td></tr>
+            <tr><td>weather radar near me</td><td class="num">60,500</td><td class="num">#2</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">"—" = not in the top 100. "hurricane tracker" — the most brand-adjacent query imaginable for The Weather Channel — has AccuWeather at #3 and weather.com nowhere. Astronomy-calendar events (aurora, blood moon, full moons, eclipses) recur on a known schedule: ideal for partially-automated evergreen with meteorologist review.</p>
+      <p>A page-level citability audit of the live corpus confirms how deep this goes — <b>weather.com content scores 41/100 on AI citability; AccuWeather's equivalent scores ~82</b> on identical criteria:</p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>Page audited</th><th class="num">Citability</th><th>Finding</th></tr></thead>
+          <tbody>
+            <tr><td>"What is the heat index" explainer<br><span class="small" style="font-family:var(--mono);font-size:11px">/science/weather-explainers/news/2022-06-28-heat-index-feels-like-temperature</span></td><td class="num"><b>HTTP 404</b></td><td>The classic evergreen explainer is gone — dead-ends in a 404 with no redirect to replacement content (re-verified 13 Aug). AI engines holding the old citation get an error page.</td></tr>
+            <tr><td>Hurricane season hub<br><span class="small" style="font-family:var(--mono);font-size:11px">/forecast/hurricane → 404 (verified) · live hub: /explore/hurricane-season</span></td><td class="num">8</td><td>Old hub URL 404s; the live hub is an empty JS shell — no H1, no body text in the HTML, invisible to retrieval</td></tr>
+            <tr><td>Allergy hub<br><span class="small" style="font-family:var(--mono);font-size:11px">/forecast/allergy → 404 (verified) · live hub: /health/allergy</span></td><td class="num">30</td><td>Real stats trapped in video teasers; no definitions, no FAQ</td></tr>
+            <tr><td>Science explainers (2 sampled)<br><span class="small" style="font-family:var(--mono);font-size:11px">/science/news/2025-04-23-research-radiation-humans-neanderthals-sunscreen · /science/news/2026-02-18-cloud-in-a-box</span></td><td class="num">46–55</td><td>"According to experts" — researchers never named; newsletter legalese fused into body paragraphs mid-DOM</td></tr>
+            <tr><td>Best news article sampled (EF5 tornado)<br><span class="small" style="font-family:var(--mono);font-size:11px">/news/news/2025-10-06-north-dakota-ef5-tornado-drought-ends</span></td><td class="num">58</td><td>Genuine answer-first lede — but org-only byline and an 8-month date bump (slug says Oct 2025, schema says Jun 2026)</td></tr>
+            <tr><td>AccuWeather eclipse article (contrast)<br><span class="small" style="font-family:var(--mono);font-size:11px">accuweather.com/en/space-news/how-to-watch-the-aug-12-2026-total-solar-eclipse/1919812</span></td><td class="num"><b>82</b></td><td>Query-shaped H2s ("What time is the Aug. 12 eclipse?"), one-sentence answers beneath, named byline, honest Published/Updated dates</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">Questions LLMs answer thousands of times a day — "what is the heat index," "when does hurricane season peak," "what does a high pollen count mean" — currently resolve to 404s or empty shells on this domain. Those citations default to NWS, AccuWeather, and Wikipedia. The fix pattern is sitting in AccuWeather's own pages: question-shaped headings, one-sentence answers, named experts, honest dates.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">03 · The squeeze in numbers</div>
+  <h2>Old moats draining, new surface rising</h2>
+  <p class="sub">weather.com's featured-snippet moat collapsed 20× while its exposure to AI Overviews went from zero to 2.5M keywords. The site's 92%-informational traffic mix is precisely the class AI answers absorb first.</p>
+  <div class="panel" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px">
+    <div>
+      <div class="chart-title">Keywords facing an AI Overview</div>
+      <div class="chart-sub">weather.com · millions of keywords</div>
+      <div class="chart-box" id="chart-aio"></div>
+    </div>
+    <div>
+      <div class="chart-title">Featured snippets held</div>
+      <div class="chart-sub">weather.com · thousands of snippets</div>
+      <div class="chart-box" id="chart-fs"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">04 · The performance drag</div>
+  <h2>Seven times slower than the competitor eating you</h2>
+  <p class="sub">Lab test, Lighthouse 12 mobile emulation, 12 Aug 2026. The ad stack plus client-side rendering means weather.com's homepage takes 36.7 seconds to paint its main content under throttled conditions — AccuWeather's forecast page takes 5.1. Layout stability is the one metric weather.com wins.</p>
+  <div class="panel">
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr><th>Metric (lower is better)</th><th class="num">weather.com</th><th class="num">accuweather.com</th><th class="num">Ratio</th></tr></thead>
+        <tbody>
+          <tr><td>Lighthouse performance score</td><td class="num">24 / 100</td><td class="num">38 / 100</td><td class="num">—</td></tr>
+          <tr><td>First Contentful Paint</td><td class="num">9.4s</td><td class="num">2.3s</td><td class="num">4.1×</td></tr>
+          <tr><td>Largest Contentful Paint</td><td class="num"><b>36.7s</b></td><td class="num">5.1s</td><td class="num">7.2×</td></tr>
+          <tr><td>Total Blocking Time</td><td class="num">8,440ms</td><td class="num">1,140ms</td><td class="num">7.4×</td></tr>
+          <tr><td>Time to Interactive</td><td class="num">98.7s</td><td class="num">8.5s</td><td class="num">11.6×</td></tr>
+          <tr><td>Cumulative Layout Shift</td><td class="num">0.07 ✓</td><td class="num">0.268 ✗</td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:10px">Lab data under throttled mobile emulation, not field data (CrUX field pull pending API access) — treat as directional. The direction is unambiguous.</p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">05 · Where the traffic comes back</div>
+  <h2>The keyword opportunity map</h2>
+  <p class="sub">Four tiers, sequenced by speed-to-impact. Tier 1 is already ranking — it needs a push, not a build.</p>
+
+  <div class="panel">
+    <div class="chart-title">Tier 1 — Striking distance: ranking #4–15 today, one push from page-1 top</div>
+    <div class="chart-sub">Non-branded, informational, US · Ahrefs · KD = keyword difficulty (0–100)</div>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr><th>Keyword</th><th class="num">Position</th><th class="num">US searches/mo</th><th class="num">KD</th></tr></thead>
+        <tbody>
+          <tr><td>weather today</td><td class="num">#5</td><td class="num">1,040,000</td><td class="num">26</td></tr>
+          <tr><td>flash flood warning</td><td class="num">#8</td><td class="num">362,000</td><td class="num"><b>1</b></td></tr>
+          <tr><td>local weather</td><td class="num">#7</td><td class="num">237,000</td><td class="num">26</td></tr>
+          <tr><td>current temperature</td><td class="num">#8</td><td class="num">88,000</td><td class="num">16</td></tr>
+          <tr><td>is it going to rain today</td><td class="num">#7</td><td class="num">80,000</td><td class="num">27</td></tr>
+          <tr><td>flood watch</td><td class="num">#10</td><td class="num">72,000</td><td class="num"><b>1</b></td></tr>
+          <tr><td>tomorrow's weather</td><td class="num">#5</td><td class="num">72,000</td><td class="num">22</td></tr>
+          <tr><td>jim cantore</td><td class="num">#14</td><td class="num">61,000</td><td class="num">24</td></tr>
+          <tr><td>air quality index</td><td class="num">#14</td><td class="num">31,000</td><td class="num"><b>1</b></td></tr>
+          <tr><td>derecho storm</td><td class="num">#13</td><td class="num">21,000</td><td class="num">12</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:10px">Volumes are 12-month averages (re-verified in Ahrefs Keywords Explorer, 13 Aug). Alert and event terms run multiples higher during active weather — "flood watch" hit 142K last month, "air quality index" 110K, and "derecho storm" spiked to 297K during June's derecho. A KD of 1 means the top-ranking pages hold almost no page-level backlinks (they're live alert pages) — near-free territory for a DR-91 domain. The KD-1 cluster is the fastest win on the board: NWS alert types are a finite list of ~40 — one templated "what this alert means" library sweeps the entire class. Plus dozens of "{city} weather" terms at #4–8 (Chicago 355K, Portland 210K, Phoenix 194K…) that move together with template-level fixes.</p>
+  </div>
+
+  <div class="causes" style="margin-top:14px">
+    <div class="cause">
+      <div class="n">Tier 2 · Gap capture</div>
+      <h3>Build what AccuWeather already ranks for</h3>
+      <p>Hurricane tracker hub (550K/mo), AQI hub (550K), sunrise/sunset pages (733K), the daylight-savings cluster (~1.4M/mo, spikes on schedule every March and November), winter weather warnings, aurora and eclipse pages. Net-new traffic — weather.com is absent from the top 100 on all of it.</p>
+    </div>
+    <div class="cause">
+      <div class="n">Tier 3 · Programmatic dragnet</div>
+      <h3>Location × phenomenon, from their own data</h3>
+      <p>Layer sunrise/sunset, pollen, AQI, astronomy-event, and climate-records pages onto the ~32,500 location pages that already exist — generated from proprietary data feeds, Claude writing the prose layer, meteorologist/editor as the gate. Data-anchored pages with editorial oversight are the exact carve-out Google's scaled-content policy protects, and content farms can't copy the data moat.</p>
+    </div>
+    <div class="cause">
+      <div class="n">Tier 4 · Entity &amp; E-E-A-T</div>
+      <h3>The on-air talent is an unused ranking asset</h3>
+      <p>"jim cantore" gets 61,000 searches a month and the site's best answer is a video page at #14. Meteorologist entity pages — bio, credentials, Person schema, authored-content feed — capture the name searches and simultaneously fix the zero-bylines E-E-A-T hole across the article corpus.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">06 · The plan</div>
+  <h2>The evergreen content engine, operationalized</h2>
+  <p class="sub">Your "SEO Dragnet" idea, built out: four workstreams for a one-month foundation engagement. Everything human-reviewed — editor and meteorologist stay the final gate, exactly as you framed it.</p>
+  <div class="panel">
+    <div class="chart-title">Where we'd start — the first 30 days</div>
+    <p style="font-size:14.5px; color:var(--ink2); margin:10px 0 0">Two content paths chosen for maximum impact at minimum lift — pure editorial work, no engineering approvals required, running through your existing review flow:</p>
+    <p style="font-size:14.5px; color:var(--ink2); margin:10px 0 0"><b>1. The alert-definitions library.</b> NWS alert types are a finite list of ~40. One templated "what this alert means" library covers all of them — and weather.com already ranks #8 for "flash flood warning" (362K searches/mo average, difficulty 1/100) and #10 for "flood watch" (72K/mo) with no dedicated page. The verified cluster alone is <b>~465K searches/mo on average — and it ran ~650K last month</b> during active weather, which is exactly when this inventory monetizes best; size it in sessions and ad revenue at your RPM, not rankings.</p>
+    <p style="font-size:14.5px; color:var(--ink2); margin:10px 0 0"><b>2. Resurrect the deleted explainers.</b> The heat-index explainer and its siblings used to exist, used to earn citations, and now 404. Rebuilding them answer-first with 301s from the old URLs is <b>restoring an asset, not betting on a new one</b> — the fastest possible proof the engine works.</p>
+    <p style="font-size:14.5px; color:var(--ink2); margin:10px 0 0">Both ship inside 30 days with the measurement dashboard (WS·4) as the scoreboard. The bigger swings — template engineering, the hurricane hub, programmatic scale — queue behind the proof.</p>
+  </div>
+  <div class="advisory" style="margin-top:14px">
+    <div class="hd">The thesis</div>
+    Weather is the one giant category AI can never answer from memory — <b>the answer expires hourly</b>, so every assistant must fetch a live source, every time, forever. The most machine-readable, most fetchable weather source becomes the default citation in every AI weather answer on earth. Everyone else is protecting content AI can memorize. You own content AI can never memorize — <b>stop fighting the crawl war and win the citation war.</b>
+  </div>
+  <div class="plan">
+    <div class="ws"><div class="wk">WS·1</div><div><h3>Open the gates — staged, measured, reversible</h3><p>Run it as a 90-day experiment, not a policy reversal: open one citation-class crawler cohort first (e.g., Perplexity + Claude), server-render forecast data on a subset of location pages, and measure citations and AI-referral sessions against a holdback. Training-class blocks stay in place as licensing leverage. The kill-switch is one robots.txt deploy — if the data says close the gate, close it. This is the highest-leverage fix on the board: it converts existing authority into AI citations without a single new page.</p></div></div>
+    <div class="ws"><div class="wk">WS·2</div><div><h3>Dragnet content engine on the new CMS</h3><p>A Claude-powered pipeline that drafts the keyword map above — Tier 1 pushes first, then the gap library and the programmatic location × phenomenon layer — from structured briefs, with editor/meteorologist review before anything publishes. Built for the May CMS, designed to scale past the pilot.</p></div></div>
+    <div class="ws"><div class="wk">WS·2b</div><div><h3>High-risk/high-reward: a weather.com MCP server</h3><p>Put The Weather Channel inside the agent ecosystems as a first-class named tool any Claude, ChatGPT, or enterprise agent can call for forecasts, radar, and alerts. No weather publisher has done it; the APIs already exist; it converts weather.com from an anonymous scrape into the named instrument. Distribution first, monetization options (attribution terms, premium tiers, licensing) later. Reversible, staged, measured — the entire bet can be closed with one robots.txt deploy if the data says so.</p></div></div>
+    <div class="ws"><div class="wk">WS·3</div><div><h3>E-E-A-T restoration</h3><p>Meteorologist Person schema and bylines (the on-air talent is an unfair advantage sitting unused), honest date handling, author pages, and SpecialAnnouncement markup during active severe-weather warnings.</p></div></div>
+    <div class="ws"><div class="wk">WS·4</div><div><h3>Measure the AI layer</h3><p>A citation/mention tracking baseline across ChatGPT, Gemini, Perplexity, Copilot and AI Overviews, so "increase citations, mentions, clicks" becomes a number on a dashboard — reported weekly, not asserted.</p></div></div>
+  </div>
+  <div class="advisory" style="margin-top:18px">
+    <div class="hd">High risk / high reward</div>
+    The asymmetric bet: weather.com is the <b>only</b> weather publisher with both a real newsroom and broadcast-credentialed meteorologists. If its forecast data becomes the most machine-readable in the category while competitors stay JS-locked, it becomes the default citation for every AI assistant answering a weather question — the single highest-volume real-time query category in existence.
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <div class="chart-title">To start, we'd need three things</div>
+    <p style="font-size:14.5px; color:var(--ink2); margin:10px 0 0">1. <b>Search Console viewer access</b> — so week-one decisions run on your real query data, not estimates.<br>2. <b>A CMS walkthrough</b> — the content engine gets built inside the May CMS, in your workflow, with your editor/meteorologist gate.<br>3. <b>Thirty minutes on the history of the AI-crawler policy</b> — so the staged experiment respects whatever licensing strategy is already in motion.</p>
+  </div>
+</section>
+
+<footer>
+  <p><b>Method &amp; sources.</b> Semrush US database (traffic, positions, SERP features, keyword gap; Feb 2024–Jul 2026). Ahrefs AI-citation counts and striking-distance keywords (US). Lighthouse 12 lab performance runs (mobile emulation). Live inspection of weather.com and accuweather.com robots.txt, llms.txt, sitemaps, raw HTML, and HTTP headers on 12 Aug 2026. Traffic figures are modeled estimates suitable for trend and share comparison.</p>
+  <p>Prepared by Aman Abrole · abroleaman@gmail.com</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  const MONTHS = ["Feb '24","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan '25","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan '26","Feb","Mar","Apr","May","Jun","Jul '26"];
+  const TWC  = [201.6,187.8,210.7,189.8,197.7,192.9,131.1,160.5,159.6,147.3,156.4,147.6,140.6,144.5,138.4,116.9,104.7,102.5,121.4,91.0,88.9,87.4,82.0,84.1,81.8,85.9,82.9,61.7,60.3,60.8];
+  const ACCU = [19.9,27.5,22.1,21.8,23.8,25.9,35.7,27.0,24.1,26.8,24.6,24.9,25.5,24.4,24.3,25.2,25.1,27.1,32.9,37.0,39.1,38.5,39.7,37.2,36.5,37.5,39.4,47.4,49.1,51.0];
+  const AIO  = [0,0,0,0,0,0,0,0.06,0.06,0.08,0.10,0.10,0.11,0.23,0.32,0.39,0.66,0.61,0.58,0.70,0.73,0.87,0.99,0.92,0.96,1.48,2.01,2.24,2.51,2.51];
+  const FS   = [342.8,358.9,386.9,373.2,311.1,295.0,300.8,307.9,274.0,261.0,239.3,242.1,246.5,222.2,213.6,187.2,146.5,98.2,96.5,86.3,83.5,72.5,47.6,47.9,55.4,55.5,51.7,47.6,37.2,16.0];
+  const CITES = [
+    {p:"ChatGPT", w:1617, a:526},
+    {p:"Perplexity", w:275, a:500},
+    {p:"Grok", w:215, a:395},
+    {p:"Copilot", w:248, a:296},
+    {p:"AI Overviews", w:127, a:113},
+    {p:"Gemini", w:4, a:95}
+  ];
+
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+
+  function lineChart(mount, series, opts){
+    const box = document.getElementById(mount); if(!box) return;
+    box.innerHTML = "";
+    const W=820, H=opts.h||300, ML=44, MR=94, MT=16, MB=30;
+    const iw=W-ML-MR, ih=H-MT-MB;
+    const max = opts.max, n = series[0].data.length;
+    const x=i=>ML+i*(iw/(n-1)), y=v=>MT+ih-(v/max)*ih;
+    const svg = el("svg",{viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":opts.label});
+
+    const ticks = opts.ticks;
+    ticks.forEach(t=>{
+      svg.appendChild(el("line",{x1:ML,x2:W-MR,y1:y(t),y2:y(t),stroke:css("--grid"),"stroke-width":1}));
+      const tx=el("text",{x:ML-8,y:y(t)+4,"text-anchor":"end","font-size":11,fill:css("--muted"),"font-family":css("--mono")});
+      tx.textContent=t; svg.appendChild(tx);
+    });
+    [0,6,12,18,24,29].forEach(i=>{
+      const tx=el("text",{x:x(i),y:H-8,"text-anchor":i===0?"start":(i===29?"end":"middle"),"font-size":11,fill:css("--muted"),"font-family":css("--mono")});
+      tx.textContent=MONTHS[i]; svg.appendChild(tx);
+    });
+
+    if(opts.marker!==undefined){
+      const mx=x(opts.marker);
+      svg.appendChild(el("line",{x1:mx,x2:mx,y1:MT,y2:MT+ih,stroke:css("--muted"),"stroke-width":1,"stroke-dasharray":"4 4",opacity:.7}));
+      const tx=el("text",{x:mx+6,y:MT+12,"font-size":11,fill:css("--muted"),"font-family":css("--mono")});
+      tx.textContent=opts.markerLabel; svg.appendChild(tx);
+    }
+
+    series.forEach(s=>{
+      const d=s.data.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
+      svg.appendChild(el("path",{d,fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+      const last=s.data[n-1];
+      svg.appendChild(el("circle",{cx:x(n-1),cy:y(last),r:4,fill:s.color,stroke:css("--panel"),"stroke-width":2}));
+      const lab=el("text",{x:x(n-1)+10,y:y(last)+4,"font-size":12,"font-weight":600,fill:css("--ink2")});
+      lab.textContent=s.end; svg.appendChild(lab);
+    });
+    box.appendChild(svg);
+
+    if(series.length>1){
+      const tip=document.createElement("div"); tip.className="tip"; box.appendChild(tip);
+      const cross=el("line",{y1:MT,y2:MT+ih,stroke:css("--muted"),"stroke-width":1,opacity:0});
+      svg.appendChild(cross);
+      const dots=series.map(s=>{const c=el("circle",{r:4,fill:s.color,stroke:css("--panel"),"stroke-width":2,opacity:0});svg.appendChild(c);return c;});
+      svg.addEventListener("pointermove",ev=>{
+        const r=svg.getBoundingClientRect();
+        const px=(ev.clientX-r.left)*(W/r.width);
+        let i=Math.round((px-ML)/(iw/(n-1))); i=Math.max(0,Math.min(n-1,i));
+        cross.setAttribute("x1",x(i)); cross.setAttribute("x2",x(i)); cross.setAttribute("opacity",.5);
+        series.forEach((s,k)=>{dots[k].setAttribute("cx",x(i));dots[k].setAttribute("cy",y(s.data[i]));dots[k].setAttribute("opacity",1);});
+        tip.style.display="block";
+        tip.innerHTML=`<div class="t">${MONTHS[i].includes("'")?MONTHS[i]:MONTHS[i]+" "+(i<11?"'24":(i<23?"'25":"'26"))}</div>`+
+          series.map(s=>`<div class="row"><span><span class="sw" style="background:${s.color};display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle"></span>${s.name}</span><b>${s.data[i].toFixed(1)}M</b></div>`).join("");
+        const bx=box.getBoundingClientRect();
+        let tx=(x(i)/W)*bx.width+14; if(tx+170>bx.width) tx-=200;
+        tip.style.left=tx+"px"; tip.style.top="30px";
+      });
+      svg.addEventListener("pointerleave",()=>{tip.style.display="none";cross.setAttribute("opacity",0);dots.forEach(d=>d.setAttribute("opacity",0));});
+    }
+  }
+
+  function barChart(){
+    const box=document.getElementById("chart-cites"); if(!box) return;
+    box.innerHTML="";
+    const W=820, rowH=52, MT=6, ML=110, MR=64;
+    const H=MT+CITES.length*rowH+6;
+    const iw=W-ML-MR;
+    const max=1700;
+    const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"AI citations by platform, weather.com vs AccuWeather"});
+    CITES.forEach((c,i)=>{
+      const y0=MT+i*rowH;
+      const name=el("text",{x:ML-12,y:y0+rowH/2+4,"text-anchor":"end","font-size":13,fill:css("--ink2")});
+      name.textContent=c.p; svg.appendChild(name);
+      [[c.w,css("--twc"),y0+8],[c.a,css("--accu"),y0+26]].forEach(([v,col,yy])=>{
+        const w=Math.max((v/max)*iw,2);
+        svg.appendChild(el("rect",{x:ML,y:yy,width:w,height:14,rx:3,fill:col}));
+        const val=el("text",{x:ML+w+8,y:yy+11,"font-size":12,fill:css("--ink2"),"font-weight":600});
+        val.textContent=v.toLocaleString(); svg.appendChild(val);
+      });
+      if(i<CITES.length-1) svg.appendChild(el("line",{x1:0,x2:W,y1:y0+rowH-3,y2:y0+rowH-3,stroke:css("--grid"),"stroke-width":1}));
+    });
+    box.appendChild(svg);
+  }
+
+  function render(){
+    lineChart("chart-traffic",[
+      {name:"weather.com",data:TWC,color:css("--twc"),end:"61M"},
+      {name:"accuweather.com",data:ACCU,color:css("--accu"),end:"51M"}
+    ],{max:220,ticks:[0,50,100,150,200],h:320,marker:3,markerLabel:"AI Overviews launch",label:"US organic traffic, weather.com vs AccuWeather"});
+    lineChart("chart-aio",[{name:"Keywords with AI Overview",data:AIO,color:css("--twc"),end:"2.5M"}],
+      {max:3,ticks:[0,1,2,3],h:200,label:"weather.com keywords facing AI Overviews"});
+    lineChart("chart-fs",[{name:"Featured snippets",data:FS,color:css("--twc"),end:"16K"}],
+      {max:400,ticks:[0,100,200,300,400],h:200,label:"weather.com featured snippets held"});
+    barChart();
+  }
+
+  const tbl=document.getElementById("tbl-traffic");
+  if(tbl){
+    tbl.innerHTML="<thead><tr><th>Month</th><th class='num'>weather.com (M)</th><th class='num'>accuweather.com (M)</th></tr></thead><tbody>"+
+      MONTHS.map((m,i)=>`<tr><td>${m}</td><td class="num">${TWC[i].toFixed(1)}</td><td class="num">${ACCU[i].toFixed(1)}</td></tr>`).join("")+"</tbody>";
+  }
+
+  render();
+  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  if(window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+})();
+</script>
+
+</body>
+</html>
